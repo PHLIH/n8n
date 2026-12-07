@@ -107,8 +107,10 @@ import { trackBuilderAskedForInput } from './builder-input-telemetry';
 import { modelStreamStallOptions } from '@/utils/model-stream-stall-options';
 import { AiService } from '@/services/ai.service';
 import { assertNever } from '@/utils';
+import { toUserLike } from '@/utils/to-user-like';
 
 import { buildPreferencesAppliedTelemetry } from './ai-preferences-telemetry';
+import { approvalDecisionOf } from './assistant-audit';
 import { InstanceAiSkillTelemetry } from './instance-ai-skill-telemetry';
 import {
 	trackInstanceContextTurn,
@@ -2077,9 +2079,48 @@ export class InstanceAiService {
 	}
 
 	/** Records a message that the user sent: a new run, or a correction to a running task. */
-	recordMessage(userId: string, threadId: string): void {
-		this.recordUsage(userId, threadId, async (scope) => {
+	recordMessage(user: User, threadId: string, runId?: string): void {
+		this.recordUsage(user.id, threadId, async (scope) => {
+			this.eventService.emit('instance-ai-message-sent', {
+				user: toUserLike(user),
+				threadId,
+				...(runId ? { runId } : {}),
+				projectId: scope.projectId,
+			});
 			await this.usageService.recordAction(scope, { type: 'message-sent' });
+		});
+	}
+
+	/**
+	 * Records the answer to a card: Assistant usage when the card names its tool,
+	 * and an audit event when the card asked to approve an action.
+	 */
+	private recordCardAnswer(
+		user: User,
+		card: { threadId: string; runId?: string; toolName?: string },
+		data: ConfirmationData,
+	): void {
+		const { threadId, runId, toolName } = card;
+		const approval = approvalDecisionOf(data);
+		if (!toolName && !approval) return;
+		this.recordUsage(user.id, threadId, async (scope) => {
+			if (approval) {
+				this.eventService.emit('instance-ai-approval-decided', {
+					user: toUserLike(user),
+					threadId,
+					...(runId ? { runId } : {}),
+					projectId: scope.projectId,
+					...(toolName ? { toolName } : {}),
+					...approval,
+					decidedBy: 'user',
+				});
+			}
+			if (toolName) {
+				await this.usageService.recordAction(scope, {
+					type: 'card-answered',
+					data: { toolName, approved: data.approved },
+				});
+			}
 		});
 	}
 
@@ -2179,6 +2220,16 @@ export class InstanceAiService {
 			recordModelUsage: (usage) => this.recordTokens(user.id, threadId, usage),
 			recordAutoApproval: (approval) => {
 				this.recordUsage(user.id, threadId, async (scope) => {
+					this.eventService.emit('instance-ai-approval-decided', {
+						user: toUserLike(user),
+						threadId,
+						runId,
+						projectId: scope.projectId,
+						toolName: approval.toolName,
+						approved: true,
+						scope: 'once',
+						decidedBy: approval.decidedBy,
+					});
 					await this.usageService.recordAutoApproval(scope, approval);
 				});
 			},
@@ -2778,7 +2829,7 @@ export class InstanceAiService {
 			);
 			// Recorded after the environment checks the thread, so a refused run counts nothing.
 			// An internal follow-up run has a resume reason, and no message of the user.
-			if (!resumeReason) this.recordMessage(user.id, threadId);
+			if (!resumeReason) this.recordMessage(user, threadId, runId);
 			const {
 				context,
 				modelId: resolvedModelId,
@@ -3484,6 +3535,7 @@ export class InstanceAiService {
 				approved: data.approved,
 			});
 			const runId = this.runState.getActiveRunId(pending.threadId);
+			this.recordCardAnswer(freshUser, { threadId: pending.threadId, runId }, data);
 			return {
 				ok: true,
 				...(runId ? { runId } : {}),
@@ -3800,14 +3852,7 @@ export class InstanceAiService {
 		if (!this.runState.activateSuspendedRun(threadId, resumeExecutionToken)) {
 			return { ok: true, runId };
 		}
-		if (toolName) {
-			this.recordUsage(activeUser.id, threadId, async (scope) => {
-				await this.usageService.recordAction(scope, {
-					type: 'card-answered',
-					data: { toolName, approved: data.approved },
-				});
-			});
-		}
+		this.recordCardAnswer(activeUser, { threadId, runId, toolName }, data);
 
 		// The in-memory `suspendedRuns` map carries no resolver callback, so
 		// the suspended-kind DB row has to be dropped explicitly here. The
