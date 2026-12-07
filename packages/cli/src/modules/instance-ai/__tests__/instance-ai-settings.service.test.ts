@@ -469,7 +469,7 @@ describe('InstanceAiSettingsService', () => {
 					{ credentialId: 'new-cred', error: 'overwrites unavailable' },
 				);
 				expect(eventService.emit).toHaveBeenCalledWith(
-					'instance-ai-settings-updated',
+					'assistant-settings-updated',
 					expect.anything(),
 				);
 			});
@@ -3284,7 +3284,7 @@ describe('InstanceAiSettingsService', () => {
 		});
 	});
 
-	describe('instance-ai-settings-updated event', () => {
+	describe('assistant-settings-updated event', () => {
 		beforeEach(() => {
 			aiService.isProxyEnabled.mockReturnValue(false);
 			settingsRepository.upsert.mockResolvedValue(undefined as never);
@@ -3294,7 +3294,7 @@ describe('InstanceAiSettingsService', () => {
 			await service.updateAdminSettings({ mcpAccessEnabled: false });
 
 			expect(eventService.emit).toHaveBeenCalledWith(
-				'instance-ai-settings-updated',
+				'assistant-settings-updated',
 				expect.any(Object),
 			);
 		});
@@ -3303,7 +3303,7 @@ describe('InstanceAiSettingsService', () => {
 			await service.updateAdminSettings({ permissions: { createWorkflow: 'always_allow' } });
 
 			expect(eventService.emit).toHaveBeenCalledWith(
-				'instance-ai-settings-updated',
+				'assistant-settings-updated',
 				expect.objectContaining({ mcpSettingsChanged: false }),
 			);
 		});
@@ -3312,7 +3312,7 @@ describe('InstanceAiSettingsService', () => {
 			await service.updateAdminSettings({ mcpAccessEnabled: false });
 
 			expect(eventService.emit).toHaveBeenCalledWith(
-				'instance-ai-settings-updated',
+				'assistant-settings-updated',
 				expect.objectContaining({ mcpSettingsChanged: true }),
 			);
 		});
@@ -3323,7 +3323,7 @@ describe('InstanceAiSettingsService', () => {
 			});
 
 			expect(eventService.emit).toHaveBeenCalledWith(
-				'instance-ai-settings-updated',
+				'assistant-settings-updated',
 				expect.objectContaining({ mcpSettingsChanged: true }),
 			);
 		});
@@ -3332,7 +3332,7 @@ describe('InstanceAiSettingsService', () => {
 			await service.updateAdminSettings({ mcpAccessEnabled: true });
 
 			expect(eventService.emit).toHaveBeenCalledWith(
-				'instance-ai-settings-updated',
+				'assistant-settings-updated',
 				expect.objectContaining({ mcpSettingsChanged: false }),
 			);
 		});
@@ -3349,7 +3349,7 @@ describe('InstanceAiSettingsService', () => {
 		});
 	});
 
-	describe('instance-ai-admin-settings-saved event', () => {
+	describe('assistant-admin-settings-saved event', () => {
 		const admin = mock<User>({ id: 'admin-1', role: { scopes: [] } });
 
 		beforeEach(() => {
@@ -3363,7 +3363,7 @@ describe('InstanceAiSettingsService', () => {
 				admin,
 			);
 
-			expect(eventService.emit).toHaveBeenCalledWith('instance-ai-admin-settings-saved', {
+			expect(eventService.emit).toHaveBeenCalledWith('assistant-admin-settings-saved', {
 				user: expect.objectContaining({ id: 'admin-1' }),
 				settingsChanged: {
 					mcpAccessEnabled: { from: true, to: false },
@@ -3378,7 +3378,7 @@ describe('InstanceAiSettingsService', () => {
 			await service.updateAdminSettings({ mcpAccessEnabled: true }, admin);
 
 			expect(eventService.emit).not.toHaveBeenCalledWith(
-				'instance-ai-admin-settings-saved',
+				'assistant-admin-settings-saved',
 				expect.anything(),
 			);
 		});
@@ -3387,7 +3387,7 @@ describe('InstanceAiSettingsService', () => {
 			await service.updateAdminSettings({ mcpAccessEnabled: false });
 
 			expect(eventService.emit).not.toHaveBeenCalledWith(
-				'instance-ai-admin-settings-saved',
+				'assistant-admin-settings-saved',
 				expect.anything(),
 			);
 		});
@@ -3470,7 +3470,7 @@ describe('InstanceAiSettingsService', () => {
 			await service.updateAdminSettings({ modelCredentialId: 'model-cred', modelName: 'gpt-4' });
 
 			expect(eventService.emit).toHaveBeenCalledWith(
-				'instance-ai-settings-updated',
+				'assistant-settings-updated',
 				expect.objectContaining({
 					credentialSelections: {
 						previous: expect.objectContaining({ modelCredentialId: null, modelName: null }),

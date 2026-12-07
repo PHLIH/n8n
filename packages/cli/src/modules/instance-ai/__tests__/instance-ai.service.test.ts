@@ -2731,7 +2731,7 @@ describe('InstanceAiService — resolveConfirmation', () => {
 		expect(service.suspendedThreads.dropPendingConfirmation).toHaveBeenCalledWith('req-1');
 		// A sub-agent card does not name its tool.
 		await vi.waitFor(() =>
-			expect(service.eventService.emit).toHaveBeenCalledWith('instance-ai-approval-decided', {
+			expect(service.eventService.emit).toHaveBeenCalledWith('assistant-approval-decided', {
 				user: expect.objectContaining({ id: 'user-1' }),
 				threadId: 'thread-1',
 				runId: 'run-1',
@@ -2877,7 +2877,7 @@ describe('InstanceAiService — suspended run user revalidation', () => {
 				{ type: 'card-answered', data: { toolName: 'workflows', approved: false } },
 			),
 		);
-		expect(service.eventService.emit).toHaveBeenCalledWith('instance-ai-approval-decided', {
+		expect(service.eventService.emit).toHaveBeenCalledWith('assistant-approval-decided', {
 			user: expect.objectContaining({ id: fakeUser.id }),
 			threadId: 'thread-a',
 			runId: 'run-1',
@@ -8208,7 +8208,7 @@ describe('InstanceAiService — Assistant usage', () => {
 				type: 'message-sent',
 			}),
 		);
-		expect(service.eventService.emit).toHaveBeenCalledWith('instance-ai-message-sent', {
+		expect(service.eventService.emit).toHaveBeenCalledWith('assistant-message-sent', {
 			user: expect.objectContaining({ id: fakeUser.id }),
 			threadId: 'thread-1',
 			runId: 'run-1',
@@ -8258,7 +8258,7 @@ describe('InstanceAiService — Assistant usage', () => {
 				decidedBy: 'judge',
 			});
 		});
-		expect(service.eventService.emit).toHaveBeenCalledWith('instance-ai-approval-decided', {
+		expect(service.eventService.emit).toHaveBeenCalledWith('assistant-approval-decided', {
 			user: expect.objectContaining({ id: fakeUser.id }),
 			threadId: 'thread-1',
 			runId: 'run-1',

@@ -646,7 +646,7 @@ export class InstanceAiService {
 
 		// Runtime clients capture provider settings at creation, so rebuild them
 		// after admin settings change. In-flight sandbox users retain their entry.
-		this.eventService.on('instance-ai-settings-updated', ({ mcpSettingsChanged }) => {
+		this.eventService.on('assistant-settings-updated', ({ mcpSettingsChanged }) => {
 			this.sandboxService.invalidateCachedWorkspaces();
 			if (!mcpSettingsChanged) return;
 			this.agentFactory.disconnectMcpClients().catch((error: unknown) => {
@@ -2081,7 +2081,7 @@ export class InstanceAiService {
 	/** Records a message that the user sent: a new run, or a correction to a running task. */
 	recordMessage(user: User, threadId: string, runId?: string): void {
 		this.recordUsage(user.id, threadId, async (scope) => {
-			this.eventService.emit('instance-ai-message-sent', {
+			this.eventService.emit('assistant-message-sent', {
 				user: toUserLike(user),
 				threadId,
 				...(runId ? { runId } : {}),
@@ -2105,7 +2105,7 @@ export class InstanceAiService {
 		if (!toolName && !approval) return;
 		this.recordUsage(user.id, threadId, async (scope) => {
 			if (approval) {
-				this.eventService.emit('instance-ai-approval-decided', {
+				this.eventService.emit('assistant-approval-decided', {
 					user: toUserLike(user),
 					threadId,
 					...(runId ? { runId } : {}),
@@ -2220,7 +2220,7 @@ export class InstanceAiService {
 			recordModelUsage: (usage) => this.recordTokens(user.id, threadId, usage),
 			recordAutoApproval: (approval) => {
 				this.recordUsage(user.id, threadId, async (scope) => {
-					this.eventService.emit('instance-ai-approval-decided', {
+					this.eventService.emit('assistant-approval-decided', {
 						user: toUserLike(user),
 						threadId,
 						runId,
