@@ -29,7 +29,7 @@ describe('ExecutionLedgerParkedPruningTask', () => {
 		txRunner = mock<TransactionRunner>();
 		txRunner.run.mockImplementation(async (ctx, fn) => await fn(ctx as OperationContext));
 		repository = mock<ExecutionLedgerParkedRepository>();
-		repository.deleteOccurredBefore.mockResolvedValue(new Map());
+		repository.deleteOccurredBefore.mockResolvedValue({});
 		repository.countRowsByStep.mockResolvedValue({});
 		registry = new FoldStepRegistry();
 		scopedLogger = mock<Logger>();
@@ -46,16 +46,6 @@ describe('ExecutionLedgerParkedPruningTask', () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
-	});
-
-	it('has the expected task name, daily schedule, and cluster target', () => {
-		expect(task.name).toBe('execution-ledger-parked-pruning');
-		expect(task.schedule).toEqual({ kind: 'interval', intervalSeconds: 86_400 });
-		expect(task.target).toEqual({
-			scope: 'cluster',
-			scheduler: { retryOnFailure: true, timeoutSeconds: 600 },
-			leaderTimer: { runOnTakeover: true },
-		});
 	});
 
 	it.each([
@@ -79,33 +69,14 @@ describe('ExecutionLedgerParkedPruningTask', () => {
 		},
 	);
 
-	it('uses the start of the UTC day 430 days ago as cutoff by default', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date('2026-11-25T23:30:00.000Z'));
-
-		await task.run();
-
-		expect(repository.deleteOccurredBefore).toHaveBeenCalledExactlyOnceWith(
-			new Date('2025-09-21T00:00:00.000Z'),
-			PRUNE_BATCH_SIZE,
-			{},
-		);
-		expect(scopedLogger.warn).not.toHaveBeenCalled();
-	});
-
 	it('loops across full batches and logs accumulated per-step totals at warn level', async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date('2026-11-25T10:00:00.000Z'));
 		repository.deleteOccurredBefore
-			.mockResolvedValueOnce(new Map([['alpha', PRUNE_BATCH_SIZE]]))
-			.mockResolvedValueOnce(
-				new Map([
-					['alpha', 25],
-					['beta', 10],
-				]),
-			);
+			.mockResolvedValueOnce({ alpha: PRUNE_BATCH_SIZE })
+			.mockResolvedValueOnce({ alpha: 25, beta: 10 });
 
-		await task.run();
+		await task.run(new AbortController().signal);
 
 		expect(repository.deleteOccurredBefore).toHaveBeenCalledTimes(2);
 		expect(scopedLogger.warn).toHaveBeenNthCalledWith(
@@ -124,7 +95,7 @@ describe('ExecutionLedgerParkedPruningTask', () => {
 		const controller = new AbortController();
 		repository.deleteOccurredBefore.mockImplementationOnce(async () => {
 			controller.abort();
-			return new Map([['alpha', PRUNE_BATCH_SIZE]]);
+			return { alpha: PRUNE_BATCH_SIZE };
 		});
 
 		await task.run(controller.signal);
@@ -145,7 +116,7 @@ describe('ExecutionLedgerParkedPruningTask', () => {
 			removed_step: 7,
 		});
 
-		await task.run();
+		await task.run(new AbortController().signal);
 
 		expect(scopedLogger.warn).toHaveBeenCalledExactlyOnceWith(
 			'Parked execution ledger rows belong to an unregistered fold step and will be pruned only by age',

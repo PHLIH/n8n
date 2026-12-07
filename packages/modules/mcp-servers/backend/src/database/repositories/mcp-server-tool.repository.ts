@@ -1,4 +1,5 @@
 import type {
+	McpServerNodeTool,
 	McpServerToolDraftSource,
 	McpServerToolInputSettings,
 	McpServerToolKind,
@@ -16,6 +17,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { McpServerToolNameTakenError } from '../../errors/mcp-server-tool-name-taken.error';
 import { McpServerTool } from '../entities/mcp-server-tool.entity';
+import { McpServer } from '../entities/mcp-server.entity';
 
 class McpServerToolTable extends BaseRepository<McpServerTool> {
 	constructor(dataSource: DataSource, transactionRunner: TransactionRunner) {
@@ -31,6 +33,14 @@ export type NewWorkflowTool = {
 	toolData?: Record<string, unknown>;
 };
 
+/** A skill row. `key` fills the unique tool name column, and no tool name has its form. */
+export type NewSkillItem = {
+	skillId: string;
+	key: string;
+	description: string;
+	toolData: Record<string, unknown>;
+};
+
 export type NewAgentTool = {
 	agentId: string;
 	toolName: string;
@@ -38,8 +48,14 @@ export type NewAgentTool = {
 	draftSource?: McpServerToolDraftSource;
 };
 
+export type NewNodeTool = {
+	toolName: string;
+	description: string;
+	node: McpServerNodeTool;
+};
+
 type NewToolRow = {
-	targetId: string;
+	targetId: string | null;
 	toolName: string;
 	description: string;
 	draftSource?: McpServerToolDraftSource;
@@ -58,7 +74,7 @@ export type McpServerToolChanges = Partial<
 	Pick<McpServerTool, 'toolName' | 'description'> & {
 		draftSource: McpServerToolDraftSource;
 		/** The settings of the trigger inputs of a workflow tool, by input name. */
-		toolData: { inputs: Record<string, McpServerToolInputSettings> };
+		toolData: { inputs: Record<string, McpServerToolInputSettings> } | { node: McpServerNodeTool };
 	}
 >;
 
@@ -80,6 +96,28 @@ export class McpServerToolRepository {
 			where: { serverId },
 			order: { position: 'ASC', createdAt: 'ASC' },
 		});
+	}
+
+	/** The items of one kind of a server, in their order. */
+	async listByServerAndKind(
+		serverId: string,
+		kind: McpServerToolKind,
+		ctx: OperationContext = {},
+	): Promise<McpServerTool[]> {
+		return await this.table.managerFor(ctx).find(McpServerTool, {
+			where: { serverId, kind },
+			order: { position: 'ASC', createdAt: 'ASC' },
+		});
+	}
+
+	/** All tools belonging to non-deleted servers, for the daily instance snapshot. */
+	async listByActiveServers(ctx: OperationContext = {}): Promise<McpServerTool[]> {
+		return await this.table
+			.managerFor(ctx)
+			.createQueryBuilder(McpServerTool, 'tool')
+			.innerJoin(McpServer, 'server', 'server.id = tool.serverId')
+			.where('server.deletedAt IS NULL')
+			.getMany();
 	}
 
 	/** The number of tools of each server. A server without tools is not in the map. */
@@ -129,6 +167,25 @@ export class McpServerToolRepository {
 		);
 	}
 
+	/** Appends the skills after the last position. All or nothing. */
+	async addSkills(
+		serverId: string,
+		skills: NewSkillItem[],
+		ctx: OperationContext = {},
+	): Promise<McpServerTool[]> {
+		return await this.appendTools(
+			serverId,
+			'skill',
+			skills.map(({ skillId, key, description, toolData }) => ({
+				targetId: skillId,
+				toolName: key,
+				description,
+				toolData,
+			})),
+			ctx,
+		);
+	}
+
 	async addAgentTool(
 		serverId: string,
 		{ agentId, ...tool }: NewAgentTool,
@@ -138,6 +195,20 @@ export class McpServerToolRepository {
 			serverId,
 			'agent',
 			[{ targetId: agentId, ...tool }],
+			ctx,
+		);
+		return saved;
+	}
+
+	async addNodeTool(
+		serverId: string,
+		{ node, ...tool }: NewNodeTool,
+		ctx: OperationContext = {},
+	): Promise<McpServerTool> {
+		const [saved] = await this.appendTools(
+			serverId,
+			'node',
+			[{ targetId: null, ...tool, toolData: { node } }],
 			ctx,
 		);
 		return saved;

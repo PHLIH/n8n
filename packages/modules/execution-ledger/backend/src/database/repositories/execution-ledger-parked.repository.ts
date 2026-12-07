@@ -178,7 +178,7 @@ export class ExecutionLedgerParkedRepository {
 		cutoff: Date,
 		limit: number,
 		ctx: OperationContext,
-	): Promise<Map<string, number>> {
+	): Promise<Record<string, number>> {
 		if (!ctx.trx) {
 			throw new UnexpectedError('Pruning parked ledger rows needs an active transaction');
 		}
@@ -196,7 +196,7 @@ export class ExecutionLedgerParkedRepository {
 			take: limit,
 		});
 
-		const deletedByStep = new Map<string, number>();
+		const deletedByStep: Record<string, number> = {};
 		if (expired.length === 0) return deletedByStep;
 
 		const idsByStep = new Map<string, number[]>();
@@ -208,7 +208,7 @@ export class ExecutionLedgerParkedRepository {
 
 		for (const [step, ids] of idsByStep) {
 			const deleted = await this.deleteReplayedByIds(step, ids, ctx);
-			if (deleted > 0) deletedByStep.set(step, deleted);
+			if (deleted > 0) deletedByStep[step] = deleted;
 		}
 
 		return deletedByStep;

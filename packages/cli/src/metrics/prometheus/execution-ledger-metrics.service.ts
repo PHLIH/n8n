@@ -62,15 +62,21 @@ export class PrometheusExecutionLedgerMetricsService implements PrometheusMetric
 			},
 		});
 
+		let lastParkedSteps: string[] = [];
 		new promClient.Gauge({
 			name: `${prefix}execution_ledger_parked_rows`,
 			help: 'Number of parked execution ledger rows by fold step, including _unreadable and unregistered steps.',
 			labelNames: ['step'],
 			async collect() {
 				const counts = await parkedQuery.get();
-				if (counts === undefined) return;
+				if (counts === undefined) {
+					// NaN marks the count as unknown, so alerts do not act on old counts.
+					for (const step of lastParkedSteps) this.set({ step }, NaN);
+					return;
+				}
 
 				this.reset();
+				lastParkedSteps = Object.keys(counts);
 				for (const [step, rows] of Object.entries(counts)) {
 					this.set({ step }, rows);
 				}

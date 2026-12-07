@@ -42,11 +42,11 @@ describe('PrometheusExecutionLedgerMetricsService', () => {
 			this.values.set(key, (this.values.get(key) ?? 0) + delta);
 		});
 		set = vi.fn((labelsOrValue: object | number, maybeValue?: number) => {
-			if (typeof labelsOrValue === 'number') {
-				this.values.set('', labelsOrValue);
-			} else {
-				this.values.set(JSON.stringify(labelsOrValue), maybeValue!);
-			}
+			const [key, value] =
+				typeof labelsOrValue === 'number'
+					? ['', labelsOrValue]
+					: [JSON.stringify(labelsOrValue), maybeValue!];
+			this.values.set(key, value);
 		});
 		reset = vi.fn(() => {
 			this.values.clear();
@@ -262,7 +262,7 @@ describe('PrometheusExecutionLedgerMetricsService', () => {
 			expect(gauge.value({ step: '_unreadable' })).toBe(0);
 		});
 
-		it('keeps last values without resetting when the database is unavailable', async () => {
+		it('reports NaN for known steps when the database is unavailable', async () => {
 			ledger.getParkedRowCounts.mockResolvedValueOnce({
 				_unreadable: 0,
 				workflow_statistics: 3,
@@ -272,8 +272,8 @@ describe('PrometheusExecutionLedgerMetricsService', () => {
 			dbConnection.connectionState.connected = false;
 
 			const gauge = await collectParked();
-			expect(gauge.value({ step: '_unreadable' })).toBe(0);
-			expect(gauge.value({ step: 'workflow_statistics' })).toBe(3);
+			expect(gauge.value({ step: '_unreadable' })).toBeNaN();
+			expect(gauge.value({ step: 'workflow_statistics' })).toBeNaN();
 		});
 	});
 });
