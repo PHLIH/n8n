@@ -29,8 +29,11 @@ export type PageRequest = { offset: number; limit: number };
 /** One page of items, and the number of items on all pages. */
 export type Page<T> = { items: T[]; count: number };
 
-/** The scope that a write can assign a policy to. */
-export type AssignablePolicyScope = Extract<ExecutionLimitPolicyScope, 'newProjects'>;
+/** The scopes that a write can assign a policy to. */
+export type AssignablePolicyScope = Extract<
+	ExecutionLimitPolicyScope,
+	'newProjects' | 'personalProjects'
+>;
 
 /**
  * The limits that apply to a run of one project. `null` when that scope has no maximum.
