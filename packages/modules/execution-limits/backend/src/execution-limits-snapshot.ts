@@ -6,11 +6,12 @@ import { OnPubSubEvent, OnShutdown } from '@n8n/decorators';
 import { Service } from '@n8n/di';
 import { latestWins } from '@n8n/utils/promise/latest-wins';
 
+import { ExecutionLimitAssignmentRepository } from './execution-limit-assignment.repository';
 import {
-	ExecutionLimitAssignmentRepository,
-	type ScopePolicyRow,
-} from './execution-limit-assignment.repository';
-import { instanceLimitsFrom, resolveProjectPolicies } from './execution-limit-rules';
+	instanceLimitsFrom,
+	resolveProjectPolicies,
+	toProjectLimits,
+} from './execution-limit-rules';
 import { ExecutionLimitSettingsStore } from './execution-limit-settings.store';
 import type { ApplicableLimits, ExecutionLimits, ProjectLimits } from './execution-limits.types';
 import type { UsageScope } from './execution-usage';
@@ -21,15 +22,6 @@ const MAX_LOGGED_PROJECT_IDS = 20;
 
 /** A scope that has a maximum. `personalProjects` stands for every personal project. */
 export type LimitedScope = UsageScope | { type: 'personalProjects' };
-
-function toProjectLimits({
-	policyId,
-	name,
-	periodUnit,
-	maxExecutions,
-}: ScopePolicyRow): ProjectLimits {
-	return { periodUnit, maxExecutions, policy: { id: policyId, name } };
-}
 
 /**
  * The limits of one load. A load makes a new object and never changes it, so a reader can

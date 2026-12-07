@@ -4,10 +4,11 @@ import {
 	type ExecutionLimitSettings,
 } from '@n8n/api-types';
 
-import type { PolicyAssignmentRow } from './execution-limit-assignment.repository';
+import type { PolicyAssignmentRow, ScopePolicyRow } from './execution-limit-assignment.repository';
 import type {
 	ExecutionLimitChange,
 	ExecutionLimits,
+	ProjectLimits,
 	SharedPolicyInput,
 } from './execution-limits.types';
 
@@ -72,6 +73,11 @@ const PERIOD_DAYS: Record<ExecutionLimitPeriodUnit, number> = {
 	week: 7,
 	month: 30,
 };
+
+export function toProjectLimits(row: ScopePolicyRow): ProjectLimits {
+	const { policyId, name, periodUnit, maxExecutions } = row;
+	return { periodUnit, maxExecutions, policy: { id: policyId, name } };
+}
 
 /**
  * The policy that applies to each project: the lowest daily rate when a project has several.
