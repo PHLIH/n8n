@@ -61,7 +61,9 @@ update the runtime pins without recompiling Node.
 - The pin PRs of `sec-base-image-refresh.yml` carry `Backport to Beta` and
   `Backport to Stable`. A pin of an image that master built is correct on a
   release branch only when the branch has the same Dockerfiles for that image.
-  So the rebuild and chain PRs keep a backport label only then.
+  So the rebuild and chain PRs keep a backport label only then. The
+  `Base image pins` check of PR CI fails a PR that pins an image of other
+  Dockerfiles.
 - A dispatch on master with `push` always publishes. Use it when a publish run
   failed, when only the workflow changed, or to get patched OS packages. Then
   pin the new digest. Set `targets` to build only some bases, so the tags of
